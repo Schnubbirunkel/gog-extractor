@@ -1,0 +1,35 @@
+name: makepkg
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed base-devel git sudo
+
+      - uses: actions/checkout@v4
+
+      - name: Build and install with makepkg -si
+        run: |
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          cp -r "$GITHUB_WORKSPACE" /home/builder/gog-extractor
+          chown -R builder /home/builder/gog-extractor
+          cd /home/builder/gog-extractor
+          sudo -u builder makepkg -si --noconfirm
+
+      - name: Check installed package
+        run: |
+          pacman -Ql gog-extractor
+          test -x /usr/bin/gog-extractor
+          test -f /usr/share/applications/gog-extractor.desktop
+          test -f /usr/share/licenses/gog-extractor/LICENSE
+          python -m py_compile /usr/bin/gog-extractor
+          python -c 'import tkinter'
+          command -v innoextract unzip

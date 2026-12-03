@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GOG Extractor
+Comment=GOG-Installer (.exe/.sh) entpacken
+Exec=gog-extractor
+Icon=package-x-generic
+Terminal=false
+Categories=Utility;Archiving;

@@ -1,0 +1,50 @@
+# GOG Extractor
+
+Ein kleines Programm mit grafischer Oberfläche (Python + Tk) zum Entpacken von GOG-Installern unter Linux, ohne Wine und ohne den Installer auszuführen.
+
+- **Windows-Installer** (`setup_*.exe` samt zugehöriger `.bin`-Dateien) werden mit [innoextract](https://constexpr.org/innoextract/) entpackt.
+- **Linux-Installer** (`*.sh`) werden mit `unzip` entpackt.
+
+## Funktionen
+
+- Mehrere Installer auswählen und nacheinander entpacken, auf Wunsch jeweils in einen eigenen Unterordner (Standardziel: `~/Games`)
+- **Prüfen**: testet, ob die Dateien vollständig und unbeschädigt sind
+- **Inhalt anzeigen**: listet den Inhalt auf, ohne etwas zu entpacken
+- Optionen:
+  - `--gog`: entpackt auch die `.bin`-Teile und GOG-Galaxy-Daten
+  - `--exclude-temp`: lässt temporäre Installer-Dateien weg
+  - bei `.sh`-Dateien auf Wunsch nur die eigentlichen Spieldaten (`data/noarch/game`)
+- Protokollfenster mit Live-Ausgabe, laufende Vorgänge lassen sich abbrechen
+- Knopf zum Öffnen des Zielordners
+- Prüft beim Start, ob `innoextract` und `unzip` installiert sind, und nennt sonst den passenden `pacman`-Befehl
+
+## Installation (Arch Linux)
+
+```bash
+git clone https://github.com/Schnubbirunkel/gog-extractor.git
+cd gog-extractor
+makepkg -si
+```
+
+Danach steht „GOG Extractor“ im Anwendungsmenü, oder du startest es im Terminal mit `gog-extractor`.
+
+Deinstallieren:
+
+```bash
+sudo pacman -R gog-extractor
+```
+
+### Ohne Paket ausprobieren
+
+```bash
+sudo pacman -S --needed python tk innoextract unzip
+python gog-extractor.py
+```
+
+## Hinweis zu mehrteiligen Windows-Installern
+
+Bei Spielen mit mehreren Dateien (`setup_xyz.exe` plus `setup_xyz-1.bin` usw.) müssen alle Teile im selben Ordner liegen. Im Programm wählst du nur die `.exe` aus und lässt die Option `--gog` angehakt.
+
+## Lizenz
+
+[MIT](LICENSE)
