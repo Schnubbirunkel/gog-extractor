@@ -45,6 +45,10 @@ python gog-extractor.py
 
 Bei Spielen mit mehreren Dateien (`setup_xyz.exe` plus `setup_xyz-1.bin` usw.) müssen alle Teile im selben Ordner liegen. Im Programm wählst du nur die `.exe` aus und lässt die Option `--gog` angehakt.
 
+## Neue Version veröffentlichen
+
+`pkgver` in der `PKGBUILD` erhöhen (und `pkgrel` auf `1` zurücksetzen) und das auf `main` bringen. Sobald der makepkg-Build durchläuft, legt GitHub Actions automatisch den Tag `v<pkgver>` und einen Release mit den Änderungen seit der letzten Version an.
+
 ## Lizenz
 
 [MIT](LICENSE)
