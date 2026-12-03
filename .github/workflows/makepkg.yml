@@ -2,6 +2,7 @@ name: makepkg
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -33,3 +34,47 @@ jobs:
           python -m py_compile /usr/bin/gog-extractor
           python -c 'import tkinter'
           command -v innoextract unzip
+
+  release:
+    # Legt Tag v<pkgver> und einen Release an, sobald auf main eine neue
+    # pkgver im PKGBUILD steht und der Build oben erfolgreich war.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create release for new pkgver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pkgver=$(bash -c 'source PKGBUILD && echo "$pkgver"')
+          tag="v$pkgver"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag existiert schon, kein neuer Release."
+            exit 0
+          fi
+          prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          {
+            echo "## Änderungen"
+            echo
+            if [ -n "$prev" ]; then
+              git log --no-merges --format='- %s' "$prev..HEAD"
+            else
+              git log --no-merges --format='- %s'
+            fi
+            echo
+            echo "## Installation (Arch Linux)"
+            echo
+            echo '```bash'
+            echo "git clone --branch $tag https://github.com/${GITHUB_REPOSITORY}.git"
+            echo "cd ${GITHUB_REPOSITORY#*/}"
+            echo "makepkg -si"
+            echo '```'
+          } > notes.md
+          cat notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "GOG Extractor $pkgver" --notes-file notes.md
