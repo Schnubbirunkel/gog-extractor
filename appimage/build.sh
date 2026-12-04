@@ -60,9 +60,16 @@ patchelf --set-rpath '$ORIGIN/../lib' "$tools/bin/unzip"
 # --- Bauen -------------------------------------------------------------------
 python3 -m pip install --quiet --user python-appimage
 cd "$work"
-python3 -m python_appimage build app -b "$PYTHON_APPIMAGE_URL" "$app" -x "$work/app" "$work/tools"
+python3 -m python_appimage build app --no-packaging -b "$PYTHON_APPIMAGE_URL" "$app" -x "$work/app" "$work/tools"
+appdir=$(find "$work" -maxdepth 1 -type d -name '*-x86_64' | head -n1)
+
+curl -fsSL -o "$work/appimagetool" \
+  https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+chmod +x "$work/appimagetool"
+(cd "$work" && ./appimagetool --appimage-extract >/dev/null && mv squashfs-root appimagetool.d)
 mkdir -p "$repo/dist"
 out="$repo/dist/GOG_Extractor-$pkgver-x86_64.AppImage"
-mv "$work"/*-x86_64.AppImage "$out"
+chmod -R a+rX "$appdir"
+ARCH=x86_64 "$work/appimagetool.d/AppRun" --no-appstream "$appdir" "$out"
 chmod +x "$out"
 echo "Fertig: $out"
