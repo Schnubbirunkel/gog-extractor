@@ -38,6 +38,7 @@ EOS
 # Programm
 mkdir -p "$work/app"
 cp "$repo/gog-extractor.py" "$repo/LICENSE" "$work/app/"
+sed -i "s/^VERSION = None$/VERSION = \"$pkgver\"/" "$work/app/gog-extractor.py"
 
 # --- Hilfsprogramme: innoextract (statisch) und unzip ----------------------
 tools="$work/tools"

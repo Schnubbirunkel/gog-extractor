@@ -32,8 +32,18 @@ jobs:
           test -f /usr/share/applications/gog-extractor.desktop
           test -f /usr/share/licenses/gog-extractor/LICENSE
           python -m py_compile /usr/bin/gog-extractor
+          pkgver=$(bash -c 'source PKGBUILD && echo "$pkgver"')
+          grep -qx "VERSION = \"$pkgver\"" /usr/bin/gog-extractor
           python -c 'import tkinter'
           command -v innoextract unzip
+          mkdir -p "$GITHUB_WORKSPACE/pkg"
+          cp /home/builder/gog-extractor/*.pkg.tar.* "$GITHUB_WORKSPACE/pkg/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: pkg/*.pkg.tar.*
+          if-no-files-found: error
 
   appimage:
     # ubuntu-22.04 wegen älterer glibc: das AppImage läuft dadurch auf
@@ -60,6 +70,8 @@ jobs:
           cd "$(mktemp -d)"
           "$GITHUB_WORKSPACE/$img" --appimage-extract >/dev/null
           test -f squashfs-root/app/gog-extractor.py
+          pkgver=$(bash -c 'source "$GITHUB_WORKSPACE/PKGBUILD" && echo "$pkgver"')
+          grep -qx "VERSION = \"$pkgver\"" squashfs-root/app/gog-extractor.py
           squashfs-root/tools/bin/innoextract --version
           squashfs-root/tools/bin/unzip -v | head -n1
           squashfs-root/usr/bin/python3 -c 'import tkinter; print("Tk", tkinter.TkVersion)'
@@ -92,6 +104,11 @@ jobs:
           name: appimage
           path: dist
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: dist
+
       - name: Create release for new pkgver
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -120,10 +137,13 @@ jobs:
             echo "makepkg -si"
             echo '```'
             echo
+            echo "Oder das fertige Paket \`$(basename dist/*.pkg.tar.*)\` unten laden und mit \`sudo pacman -U\` installieren."
+            echo "Bereits installierte Versionen aktualisieren sich über „Nach Updates suchen“ im Programm."
+            echo
             echo "## AppImage (andere Distributionen)"
             echo
             echo "Die Datei \`$(basename dist/*.AppImage)\` unten herunterladen, ausführbar machen und starten."
             echo "innoextract und unzip sind bereits enthalten."
           } > notes.md
           cat notes.md
-          gh release create "$tag" --target "$GITHUB_SHA" --title "GOG Extractor $pkgver" --notes-file notes.md dist/*.AppImage
+          gh release create "$tag" --target "$GITHUB_SHA" --title "GOG Extractor $pkgver" --notes-file notes.md dist/*.AppImage dist/*.pkg.tar.*

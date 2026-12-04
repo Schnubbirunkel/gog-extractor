@@ -7,7 +7,8 @@ Ein kleines Programm mit grafischer Oberfläche (Python + Tk) zum Entpacken von 
 
 ## Funktionen
 
-- Mehrere Installer auswählen und nacheinander entpacken, auf Wunsch jeweils in einen eigenen Unterordner (Standardziel: `~/Games`)
+- Die Dateiauswahl startet im Download-Ordner (XDG, sonst `~/Downloads`)
+- Mehrere Installer auswählen und nacheinander entpacken, auf Wunsch jeweils in einen eigenen Unterordner. Standardmäßig wird neben der jeweiligen Installer-Datei entpackt; wer selbst einen Zielordner wählt oder eintippt, behält diesen, bis er „Wieder neben der Installer-Datei entpacken“ anklickt
 - **Prüfen**: testet, ob die Dateien vollständig und unbeschädigt sind
 - **Inhalt anzeigen**: listet den Inhalt auf, ohne etwas zu entpacken
 - Optionen:
@@ -16,6 +17,7 @@ Ein kleines Programm mit grafischer Oberfläche (Python + Tk) zum Entpacken von 
   - bei `.sh`-Dateien auf Wunsch nur die eigentlichen Spieldaten (`data/noarch/game`)
 - Protokollfenster mit Live-Ausgabe, laufende Vorgänge lassen sich abbrechen
 - Knopf zum Öffnen des Zielordners
+- **Updater**: prüft beim Start (und über „Nach Updates suchen“), ob es einen neueren Release gibt. Das Paket wird geladen und per `pkexec pacman -U` installiert, das AppImage ersetzt sich selbst. Direkt aus dem Git-Checkout gestartet, öffnet sich stattdessen die Release-Seite
 - Prüft beim Start, ob `innoextract` und `unzip` installiert sind, und nennt sonst den passenden `pacman`-Befehl
 
 ## Installation (Arch Linux)

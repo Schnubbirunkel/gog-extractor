@@ -12,6 +12,7 @@ sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 gog-extractor.py "$pkgdir/usr/bin/gog-extractor"
+  sed -i "s/^VERSION = None$/VERSION = \"$pkgver\"/" "$pkgdir/usr/bin/gog-extractor"
   install -Dm644 gog-extractor.desktop "$pkgdir/usr/share/applications/gog-extractor.desktop"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
