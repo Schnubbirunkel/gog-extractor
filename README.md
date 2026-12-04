@@ -41,13 +41,24 @@ sudo pacman -S --needed python tk innoextract unzip
 python gog-extractor.py
 ```
 
+## AppImage (andere Distributionen)
+
+Jeder Release enthält zusätzlich `GOG_Extractor-<version>-x86_64.AppImage`. Python, Tk, innoextract und unzip sind darin enthalten, es muss also nichts installiert werden:
+
+```bash
+chmod +x GOG_Extractor-*-x86_64.AppImage
+./GOG_Extractor-*-x86_64.AppImage
+```
+
+Selbst bauen (Ubuntu/Debian, braucht `patchelf`, `unzip` und `gh`): `appimage/build.sh`, das Ergebnis liegt in `dist/`.
+
 ## Hinweis zu mehrteiligen Windows-Installern
 
 Bei Spielen mit mehreren Dateien (`setup_xyz.exe` plus `setup_xyz-1.bin` usw.) müssen alle Teile im selben Ordner liegen. Im Programm wählst du nur die `.exe` aus und lässt die Option `--gog` angehakt.
 
 ## Neue Version veröffentlichen
 
-`pkgver` in der `PKGBUILD` erhöhen (und `pkgrel` auf `1` zurücksetzen) und das auf `main` bringen. Sobald der makepkg-Build durchläuft, legt GitHub Actions automatisch den Tag `v<pkgver>` und einen Release mit den Änderungen seit der letzten Version an.
+`pkgver` in der `PKGBUILD` erhöhen (und `pkgrel` auf `1` zurücksetzen) und das auf `main` bringen. Sobald der makepkg-Build durchläuft, legt GitHub Actions automatisch den Tag `v<pkgver>` und einen Release mit den Änderungen seit der letzten Version und dem AppImage an.
 
 ## Lizenz
 

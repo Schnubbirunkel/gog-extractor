@@ -35,10 +35,49 @@ jobs:
           python -c 'import tkinter'
           command -v innoextract unzip
 
+  appimage:
+    # ubuntu-22.04 wegen älterer glibc: das AppImage läuft dadurch auf
+    # möglichst vielen Distributionen.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends patchelf unzip xvfb xauth file
+
+      - name: Build AppImage
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: appimage/build.sh
+
+      - name: Check AppImage
+        run: |
+          set -x
+          img=$(ls dist/*.AppImage)
+          file "$img"
+          cd "$(mktemp -d)"
+          "$GITHUB_WORKSPACE/$img" --appimage-extract >/dev/null
+          test -f squashfs-root/app/gog-extractor.py
+          squashfs-root/tools/bin/innoextract --version
+          squashfs-root/tools/bin/unzip -v | head -n1
+          squashfs-root/usr/bin/python3 -c 'import tkinter; print("Tk", tkinter.TkVersion)'
+          # GUI muss starten und offen bleiben (timeout => Exit 124)
+          rc=0
+          APPIMAGE_EXTRACT_AND_RUN=1 timeout 10 xvfb-run -a "$GITHUB_WORKSPACE/$img" || rc=$?
+          test "$rc" -eq 124
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
   release:
     # Legt Tag v<pkgver> und einen Release an, sobald auf main eine neue
     # pkgver im PKGBUILD steht und der Build oben erfolgreich war.
-    needs: build
+    needs: [build, appimage]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -47,6 +86,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: appimage
+          path: dist
 
       - name: Create release for new pkgver
         env:
@@ -75,6 +119,11 @@ jobs:
             echo "cd ${GITHUB_REPOSITORY#*/}"
             echo "makepkg -si"
             echo '```'
+            echo
+            echo "## AppImage (andere Distributionen)"
+            echo
+            echo "Die Datei \`$(basename dist/*.AppImage)\` unten herunterladen, ausführbar machen und starten."
+            echo "innoextract und unzip sind bereits enthalten."
           } > notes.md
           cat notes.md
-          gh release create "$tag" --target "$GITHUB_SHA" --title "GOG Extractor $pkgver" --notes-file notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "GOG Extractor $pkgver" --notes-file notes.md dist/*.AppImage
