@@ -32,7 +32,7 @@ cp "$repo/appimage/gog-extractor.svg" "$app/"
 cat > "$app/entrypoint.sh" <<'EOS'
 #! /bin/bash
 export PATH="${APPDIR}/tools/bin:${PATH}"
-exec {{ python-executable }} "${APPDIR}/app/gog-extractor.py" "$@"
+exec "${APPDIR}/usr/bin/python3" "${APPDIR}/app/gog-extractor.py" "$@"
 EOS
 
 # Programm
