@@ -1,5 +1,5 @@
 pkgname=gog-extractor
-pkgver=1.2
+pkgver=1.3
 pkgrel=1
 pkgdesc="GUI zum Entpacken von GOG-Installern (.exe via innoextract, .sh via unzip)"
 arch=('any')
