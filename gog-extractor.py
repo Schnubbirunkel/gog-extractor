@@ -118,6 +118,51 @@ def download_dir():
     return fallback if os.path.isdir(fallback) else home
 
 
+def config_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "gog-extractor", "config.json")
+
+
+def load_config():
+    try:
+        with open(config_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(data):
+    path = config_path()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except OSError:
+        pass  # Einstellung gilt dann nur für diese Sitzung
+
+
+def system_prefers_dark():
+    """Farbschema des Desktops: XDG-Portal (KDE, GNOME, …), sonst GNOME-Einstellung."""
+    def ask(*cmd):
+        try:
+            p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               stdin=subprocess.DEVNULL, text=True, timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return p.stdout if p.returncode == 0 else ""
+
+    m = re.search(r"uint32 (\d+)", ask(
+        "gdbus", "call", "--session", "--timeout", "1",
+        "--dest", "org.freedesktop.portal.Desktop",
+        "--object-path", "/org/freedesktop/portal/desktop",
+        "--method", "org.freedesktop.portal.Settings.Read",
+        "org.freedesktop.appearance", "color-scheme"))
+    if m and m.group(1) != "0":  # 0 = keine Vorgabe, 1 = dunkel, 2 = hell
+        return m.group(1) == "1"
+    return "prefer-dark" in ask("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+
+
 def human_size(n):
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024 or unit == "GB":
@@ -136,20 +181,60 @@ def kind_of(path):
 
 class App(tk.Tk):
     # Ruhige, neutrale Farben; ein einziger gedeckter Akzent für die Hauptaktion.
-    C = {
+    # accent ist die Füllfarbe, accent_text der Akzent für Schrift und Linien.
+    LIGHT = {
         "bg": "#f3f3f1",
         "surface": "#ffffff",
         "border": "#d6d5d1",
+        "border_hover": "#bebdb8",
+        "border_disabled": "#e2e1dd",
         "text": "#1e1e1c",
         "muted": "#6b6a66",
+        "disabled": "#a9a8a3",
+        "hover": "#ecebe7",
+        "press": "#e6e5e1",
+        "track": "#e4e3df",
         "accent": "#3d6650",
         "accent_hover": "#34594a",
         "accent_press": "#2c4c3e",
+        "accent_disabled": "#a7b8ad",
+        "on_accent": "#ffffff",
+        "on_accent_disabled": "#eef2ef",
+        "accent_text": "#3d6650",
+        "accent_text_hover": "#34594a",
+        "error": "#a33a2c",
         "select": "#dfe7e1",
         "log_bg": "#fafaf8",
         "note": "#eef2ee",
         "note_border": "#c9d6cc",
     }
+    DARK = {
+        "bg": "#1f1f1d",
+        "surface": "#292927",
+        "border": "#41403d",
+        "border_hover": "#5a5954",
+        "border_disabled": "#343431",
+        "text": "#e6e5e1",
+        "muted": "#a3a29c",
+        "disabled": "#6e6d68",
+        "hover": "#343431",
+        "press": "#3b3b38",
+        "track": "#343431",
+        "accent": "#426f57",
+        "accent_hover": "#4b7c62",
+        "accent_press": "#385f4b",
+        "accent_disabled": "#2f3d35",
+        "on_accent": "#ffffff",
+        "on_accent_disabled": "#7f8d85",
+        "accent_text": "#8fbfa3",
+        "accent_text_hover": "#abd3bb",
+        "error": "#e78f80",
+        "select": "#37493e",
+        "log_bg": "#191917",
+        "note": "#26302a",
+        "note_border": "#3e5145",
+    }
+    THEMES = (("system", "Wie System"), ("light", "Hell"), ("dark", "Dunkel"))
 
     def __init__(self):
         super().__init__()
@@ -171,8 +256,16 @@ class App(tk.Tk):
         self.no_temp = tk.BooleanVar(value=True)
         self.only_game = tk.BooleanVar(value=False)
 
+        self.config_data = load_config()
+        theme = self.config_data.get("theme")
+        if theme not in dict(self.THEMES):
+            theme = "system"
+        self.theme = tk.StringVar(value=theme)
+
+        self._fonts()
         self._style()
         self._build()
+        self._style_widgets()
         self._refresh_target()
         self._check_deps()
         self.update_info = None
@@ -181,9 +274,7 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ---------- UI ----------
-    def _style(self):
-        c = self.C
-        self.configure(bg=c["bg"])
+    def _fonts(self):
         base = tkfont.nametofont("TkDefaultFont")
         if base.actual("size") < 10:
             base.configure(size=10)
@@ -199,12 +290,25 @@ class App(tk.Tk):
         self.f_mono = tkfont.nametofont("TkFixedFont").copy()
         self.f_mono.configure(size=max(size - 1, 8))
 
+    def _style(self):
+        choice = self.theme.get()
+        dark = system_prefers_dark() if choice == "system" else choice == "dark"
+        c = self.C = self.DARK if dark else self.LIGHT
+        self.configure(bg=c["bg"])
+        base = tkfont.nametofont("TkDefaultFont")
+
         s = ttk.Style(self)
         s.theme_use("clam")
         s.configure(".", background=c["bg"], foreground=c["text"], bordercolor=c["border"],
                     lightcolor=c["bg"], darkcolor=c["bg"], troughcolor=c["border"],
-                    focuscolor=c["accent"], selectbackground=c["select"],
-                    selectforeground=c["text"], font=base)
+                    focuscolor=c["accent_text"], selectbackground=c["select"],
+                    selectforeground=c["text"], insertcolor=c["text"],
+                    arrowcolor=c["muted"], font=base)
+        # Ersetzt die hellen Vorgaben von "clam" für Hover und deaktivierte Elemente
+        s.map(".", background=[("disabled", c["bg"]), ("active", c["hover"])],
+              foreground=[("disabled", c["disabled"])],
+              selectbackground=[("!focus", c["select"])],
+              selectforeground=[("!focus", c["text"])])
         s.configure("TFrame", background=c["bg"])
         s.configure("Card.TFrame", background=c["surface"], bordercolor=c["border"],
                     relief="solid", borderwidth=1)
@@ -222,41 +326,49 @@ class App(tk.Tk):
         s.configure("TButton", padding=(12, 5), background=c["surface"], bordercolor=c["border"],
                     lightcolor=c["surface"], darkcolor=c["surface"])
         s.map("TButton",
-              background=[("disabled", c["bg"]), ("pressed", "#e6e5e1"), ("active", "#ecebe7")],
-              lightcolor=[("pressed", "#e6e5e1"), ("active", "#ecebe7")],
-              darkcolor=[("pressed", "#e6e5e1"), ("active", "#ecebe7")],
-              bordercolor=[("disabled", "#e2e1dd"), ("active", "#bebdb8")],
-              foreground=[("disabled", "#a9a8a3")])
-        s.configure("Accent.TButton", background=c["accent"], foreground="#ffffff",
+              background=[("disabled", c["bg"]), ("pressed", c["press"]), ("active", c["hover"])],
+              lightcolor=[("pressed", c["press"]), ("active", c["hover"])],
+              darkcolor=[("pressed", c["press"]), ("active", c["hover"])],
+              bordercolor=[("disabled", c["border_disabled"]),
+                           ("active", c["border_hover"])],
+              foreground=[("disabled", c["disabled"])])
+        s.configure("Accent.TButton", background=c["accent"], foreground=c["on_accent"],
                     bordercolor=c["accent"], lightcolor=c["accent"], darkcolor=c["accent"],
                     font=self.f_section)
         s.map("Accent.TButton",
-              background=[("disabled", "#a7b8ad"), ("pressed", c["accent_press"]),
+              background=[("disabled", c["accent_disabled"]), ("pressed", c["accent_press"]),
                           ("active", c["accent_hover"])],
-              lightcolor=[("disabled", "#a7b8ad"), ("pressed", c["accent_press"]),
+              lightcolor=[("disabled", c["accent_disabled"]), ("pressed", c["accent_press"]),
                           ("active", c["accent_hover"])],
-              darkcolor=[("disabled", "#a7b8ad"), ("pressed", c["accent_press"]),
+              darkcolor=[("disabled", c["accent_disabled"]), ("pressed", c["accent_press"]),
                          ("active", c["accent_hover"])],
-              bordercolor=[("disabled", "#a7b8ad")],
-              foreground=[("disabled", "#eef2ef")])
-        s.configure("Link.TButton", padding=(4, 2), background=c["bg"], foreground=c["accent"],
+              bordercolor=[("disabled", c["accent_disabled"])],
+              foreground=[("disabled", c["on_accent_disabled"])])
+        s.configure("Link.TButton", padding=(4, 2), background=c["bg"],
+                    foreground=c["accent_text"],
                     bordercolor=c["bg"], lightcolor=c["bg"], darkcolor=c["bg"], font=self.f_small)
         s.map("Link.TButton",
               background=[("active", c["bg"])], lightcolor=[("active", c["bg"])],
               darkcolor=[("active", c["bg"])], foreground=[("disabled", c["bg"]),
-                                                            ("active", c["accent_hover"])])
+                                                            ("active", c["accent_text_hover"])])
+        s.configure("Link.TMenubutton", width=0, padding=(4, 2), background=c["bg"],
+                    foreground=c["accent_text"], bordercolor=c["bg"], lightcolor=c["bg"],
+                    darkcolor=c["bg"], arrowcolor=c["accent_text"], arrowsize=4, font=self.f_small)
+        s.map("Link.TMenubutton", background=[("active", c["bg"])],
+              foreground=[("active", c["accent_text_hover"])])
 
         s.configure("TEntry", fieldbackground=c["surface"], bordercolor=c["border"],
                     lightcolor=c["surface"], darkcolor=c["surface"], padding=(6, 4))
-        s.map("TEntry", bordercolor=[("focus", c["accent"])], lightcolor=[("focus", c["accent"])])
+        s.map("TEntry", bordercolor=[("focus", c["accent_text"])],
+              lightcolor=[("focus", c["accent_text"])])
         s.configure("TCheckbutton", background=c["bg"], indicatorbackground=c["surface"],
-                    indicatorforeground=c["accent"], padding=(0, 3))
+                    indicatorforeground=c["accent_text"], padding=(0, 3))
         s.map("TCheckbutton", background=[("active", c["bg"])],
               indicatorbackground=[("pressed", c["select"]), ("active", c["surface"])])
 
         s.configure("Treeview", background=c["surface"], fieldbackground=c["surface"],
                     bordercolor=c["surface"], lightcolor=c["surface"], darkcolor=c["surface"],
-                    rowheight=int(size * 2.6))
+                    rowheight=int(base.actual("size") * 2.6))
         s.map("Treeview", background=[("selected", c["select"])],
               foreground=[("selected", c["text"])])
         s.configure("Treeview.Heading", background=c["surface"], foreground=c["muted"],
@@ -265,15 +377,59 @@ class App(tk.Tk):
         s.map("Treeview.Heading", background=[("active", c["surface"])])
         s.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
 
-        s.configure("Vertical.TScrollbar", background=c["bg"], troughcolor=c["surface"],
+        s.configure("TScrollbar", background=c["bg"], troughcolor=c["surface"],
                     bordercolor=c["surface"], lightcolor=c["bg"], darkcolor=c["bg"],
                     arrowcolor=c["muted"], gripcount=0)
-        s.configure("Horizontal.TProgressbar", background=c["accent"], troughcolor="#e4e3df",
-                    bordercolor="#e4e3df", lightcolor=c["accent"], darkcolor=c["accent"],
+        s.configure("Horizontal.TProgressbar", background=c["accent"], troughcolor=c["track"],
+                    bordercolor=c["track"], lightcolor=c["accent"], darkcolor=c["accent"],
                     thickness=4)
 
-    def _build(self):
+    def _style_widgets(self):
+        """Färbt die klassischen Tk-Widgets, die ttk-Styles nicht erreichen."""
         c = self.C
+        self.log.configure(bg=c["log_bg"], fg=c["text"], selectbackground=c["select"],
+                           selectforeground=c["text"], insertbackground=c["text"])
+        self.log.tag_configure("ok", foreground=c["accent_text"])
+        self.log.tag_configure("err", foreground=c["error"])
+        self.log.tag_configure("cmd", foreground=c["muted"])
+        menu = {"background": c["surface"], "foreground": c["text"],
+                "activeBackground": c["select"], "activeForeground": c["text"],
+                "selectColor": c["accent_text"]}
+        self.theme_menu.configure(**{k.lower(): v for k, v in menu.items()})
+        for k, v in menu.items():  # Menüs, die Tk in den Dateidialogen selbst anlegt
+            self.option_add(f"*Menu.{k}", v)
+        self._style_file_dialogs()
+
+    def _style_file_dialogs(self):
+        """Tk malt die Dateiliste seiner Dialoge fest in Schwarz auf Weiß; hier folgt sie dem Theme."""
+        try:
+            # Tk hebt die Dialogfenster auf; beim nächsten Öffnen entstehen sie neu.
+            self.tk.eval("destroy .__tk_filedialog .__tk_choosedir")
+            self.tk.eval("""
+                if {![llength [info commands ::gogIconList]]} {
+                    auto_load ::tk::IconList
+                    oo::class create ::gogIconList {
+                        method Create {} {
+                            next
+                            my variable canvas fill
+                            set fill [ttk::style lookup Treeview -foreground]
+                            $canvas configure -background \
+                                [ttk::style lookup Treeview -fieldbackground]
+                        }
+                    }
+                    oo::define ::tk::IconList mixin ::gogIconList
+                }
+            """)
+        except tk.TclError:
+            pass  # andere Tk-Version: Dialoge bleiben hell, funktionieren aber
+
+    def set_theme(self):
+        self._style()
+        self._style_widgets()
+        self.config_data["theme"] = self.theme.get()
+        save_config(self.config_data)
+
+    def _build(self):
         root = ttk.Frame(self, padding=(20, 16, 20, 10))
         root.pack(fill="both", expand=True)
         self.status = tk.StringVar(value="Bereit")
@@ -289,6 +445,14 @@ class App(tk.Tk):
         self.btn_check = ttk.Button(head, text="Nach Updates suchen", style="Link.TButton",
                                     cursor="hand2", command=lambda: self.check_updates(False))
         self.btn_check.pack(side="right", pady=(5, 0))
+        btn_theme = ttk.Menubutton(head, text="Design", style="Link.TMenubutton", cursor="hand2")
+        self.theme_menu = tk.Menu(btn_theme, tearoff=False, relief="flat", borderwidth=1,
+                                  activeborderwidth=0)
+        for value, text in self.THEMES:
+            self.theme_menu.add_radiobutton(label=text, value=value, variable=self.theme,
+                                            command=self.set_theme)
+        btn_theme.configure(menu=self.theme_menu)
+        btn_theme.pack(side="right", padx=(0, 6), pady=(5, 0))
         ver = app_version()
         ttk.Label(head, text=f"Version {ver}" if ver else "", style="Muted.TLabel") \
             .pack(side="right", padx=(0, 6), pady=(5, 0))
@@ -390,12 +554,7 @@ class App(tk.Tk):
         logcard.pack(fill="both", expand=True)
         self.log = tk.Text(logcard, wrap="none", height=8, state="disabled", relief="flat",
                            borderwidth=0, highlightthickness=0, padx=10, pady=8,
-                           bg=c["log_bg"], fg=c["text"], font=self.f_mono,
-                           selectbackground=c["select"], selectforeground=c["text"],
-                           insertbackground=c["text"])
-        self.log.tag_configure("ok", foreground=c["accent"])
-        self.log.tag_configure("err", foreground="#a33a2c")
-        self.log.tag_configure("cmd", foreground=c["muted"])
+                           font=self.f_mono)
         f_head = self.f_mono.copy()
         f_head.configure(weight="bold")
         self.log.tag_configure("head", font=f_head)

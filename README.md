@@ -17,6 +17,7 @@ Ein kleines Programm mit grafischer Oberfläche (Python + Tk) zum Entpacken von 
   - bei `.sh`-Dateien auf Wunsch nur die eigentlichen Spieldaten (`data/noarch/game`)
 - Protokollfenster mit Live-Ausgabe, laufende Vorgänge lassen sich abbrechen
 - Knopf zum Öffnen des Zielordners
+- Helles und dunkles Theme: über „Design“ oben rechts zwischen „Wie System“ (Standard), „Hell“ und „Dunkel“ umschalten. Die Wahl wird in `~/.config/gog-extractor/config.json` gespeichert
 - **Updater**: prüft beim Start (und über „Nach Updates suchen“), ob es einen neueren Release gibt. Das Paket wird geladen und per `pkexec pacman -U` installiert, das AppImage ersetzt sich selbst. Direkt aus dem Git-Checkout gestartet, öffnet sich stattdessen die Release-Seite
 - Prüft beim Start, ob `innoextract` und `unzip` installiert sind, und nennt sonst den passenden `pacman`-Befehl
 
